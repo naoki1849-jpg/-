@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>オンライン早押しクイズ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            touch-action: manipulation;
+        }
+        .btn {
+            transition: all 0.2s ease-in-out;
+        }
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 12px rgba(0,0,0,0.2);
+        }
+        .btn:active:not(:disabled) {
+            transform: translateY(1px);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        .buzz-btn {
+            width: 250px;
+            height: 250px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: white;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            border: 5px solid rgba(255,255,255,0.5);
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        .buzz-btn:active {
+            transform: scale(0.95);
+        }
+        .winner-banner {
+            animation: fadeInScale 0.5s cubic-bezier(0.250, 0.460, 0.450, 0.940) both;
+        }
+        @keyframes fadeInScale {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        /* Custom Modal Styles */
+        #modal-overlay {
+            transition: opacity 0.3s ease;
+        }
+        #modal-content {
+            transition: transform 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex items-center justify-center min-h-screen">
+
+    <div class="w-full max-w-md mx-auto p-4">
+
+        <!-- Initial Screen -->
+        <div id="initial-screen">
+            <h1 class="text-4xl font-bold text-center text-cyan-400">オンライン早押しクイズ</h1>
+            <div class="bg-gray-800 p-6 rounded-lg mt-6 space-y-4 shadow-xl">
+                <div>
+                    <label for="player-name" class="block mb-2 text-sm font-medium text-gray-300">プレイヤー名</label>
+                    <input type="text" id="player-name" class="w-full bg-gray-700 border-2 border-gray-600 text-white rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-cyan-500" placeholder="名前を入力">
+                </div>
+                 <div>
+                    <label for="room-id" class="block mb-2 text-sm font-medium text-gray-300">ルームID (参加する場合)</label>
+                    <input type="text" id="room-id" class="w-full bg-gray-700 border-2 border-gray-600 text-white rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-cyan-500" placeholder="4桁の数字">
+                </div>
+                <div class="flex gap-4">
+                    <button id="join-btn" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-lg shadow-lg btn">参加する</button>
+                    <button id="create-btn" class="w-full bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-3 rounded-lg shadow-lg btn">ルーム作成</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Lobby Screen -->
+        <div id="lobby-screen" class="hidden">
+            <h2 class="text-2xl font-bold text-center text-gray-300">待機ルーム</h2>
+            <div class="bg-gray-800 p-6 rounded-lg mt-4 text-center shadow-xl">
+                <p class="text-gray-400">ルームIDを友達に教えてあげよう！</p>
+                <p id="lobby-room-id" class="text-4xl font-bold text-cyan-400 my-4 bg-gray-900 p-3 rounded-md tracking-widest"></p>
+                <h3 class="font-bold text-lg mb-2 border-b border-gray-700 pb-2">参加者</h3>
+                <div id="lobby-player-list" class="space-y-2 min-h-[80px]"></div>
+                <button id="start-game-btn" class="hidden w-full mt-6 bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 px-8 rounded-lg shadow-lg btn">ゲーム開始</button>
+            </div>
+             <button id="leave-lobby-btn" class="w-full mt-4 bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 rounded-lg btn">ルームを抜ける</button>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="game-screen" class="hidden text-center">
+            <div id="game-player-list" class="flex flex-wrap justify-center gap-x-4 gap-y-2 mb-4"></div>
+            
+            <div class="bg-gray-800 p-6 rounded-xl shadow-2xl min-h-[350px] flex flex-col justify-center items-center">
+                <div id="winner-display" class="h-full flex items-center justify-center">
+                    <p class="text-3xl text-gray-400">問題... READY?</p>
+                </div>
+            </div>
+
+            <div class="mt-6">
+                <button id="buzz-btn" class="buzz-btn bg-red-600 hover:bg-red-700 btn">PUSH!</button>
+            </div>
+
+            <div id="host-controls" class="hidden mt-6 flex justify-center gap-4">
+                <button id="reset-btn" class="w-auto bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 px-8 rounded-lg shadow-lg btn">次の問題へ</button>
+                <button id="end-btn" class="w-auto bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-8 rounded-lg shadow-lg btn">ゲーム終了</button>
+            </div>
+        </div>
+
+    </div>
+    
+    <!-- Modal -->
+    <div id="modal-overlay" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 z-50">
+        <div id="modal-content" class="bg-gray-800 rounded-lg shadow-xl p-6 w-full max-w-sm text-center transform scale-95">
+            <p id="modal-message" class="text-lg mb-6"></p>
+            <button id="modal-close-btn" class="bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-2 px-8 rounded-lg btn">OK</button>
+        </div>
+    </div>
+
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot, updateDoc, deleteDoc, runTransaction, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Firebase Config (Provided by environment) ---
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "YOUR_API_KEY", authDomain: "YOUR_AUTH_DOMAIN", projectId: "YOUR_PROJECT_ID" };
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-quiz-app';
+
+        // --- Firebase Initialization ---
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // --- DOM Elements ---
+        const screens = {
+            initial: document.getElementById('initial-screen'),
+            lobby: document.getElementById('lobby-screen'),
+            game: document.getElementById('game-screen')
+        };
+        const playerNameInput = document.getElementById('player-name');
+        const roomIdInput = document.getElementById('room-id');
+        const createBtn = document.getElementById('create-btn');
+        const joinBtn = document.getElementById('join-btn');
+        const lobbyRoomId = document.getElementById('lobby-room-id');
+        const lobbyPlayerList = document.getElementById('lobby-player-list');
+        const startGameBtn = document.getElementById('start-game-btn');
+        const leaveLobbyBtn = document.getElementById('leave-lobby-btn');
+        const gamePlayerList = document.getElementById('game-player-list');
+        const winnerDisplay = document.getElementById('winner-display');
+        const buzzBtn = document.getElementById('buzz-btn');
+        const hostControls = document.getElementById('host-controls');
+        const resetBtn = document.getElementById('reset-btn');
+        const endBtn = document.getElementById('end-btn');
+        
+        // Modal elements
+        const modalOverlay = document.getElementById('modal-overlay');
+        const modalContent = document.getElementById('modal-content');
+        const modalMessage = document.getElementById('modal-message');
+        const modalCloseBtn = document.getElementById('modal-close-btn');
+
+        // --- Game State ---
+        let currentUser = null;
+        let currentGameId = null;
+        let unsubscribeGame = null;
+
+        // --- Utility Functions ---
+        function showScreen(screenName) {
+            Object.values(screens).forEach(s => s.classList.add('hidden'));
+            if (screens[screenName]) {
+                screens[screenName].classList.remove('hidden');
+            }
+        }
+        
+        function showModal(message) {
+            modalMessage.textContent = message;
+            modalOverlay.classList.remove('hidden');
+            modalOverlay.classList.add('opacity-100');
+            modalContent.classList.add('scale-100');
+        }
+
+        function hideModal() {
+            modalOverlay.classList.add('hidden');
+            modalOverlay.classList.remove('opacity-100');
+            modalContent.classList.remove('scale-100');
+        }
+        
+        // --- Core Game Logic ---
+        
+        // Handle Create Game button click
+        async function createGame() {
+            const playerName = playerNameInput.value.trim();
+            if (!playerName) {
+                showModal("プレイヤー名を入力してください。");
+                return;
+            }
+
+            const newRoomId = Math.floor(1000 + Math.random() * 9000).toString();
+            currentGameId = newRoomId;
+            const gameRef = doc(db, `artifacts/${appId}/public/data/quiz_games`, newRoomId);
+
+            const newPlayer = { uid: currentUser.uid, name: playerName, color: getRandomColor() };
+            
+            try {
+                await setDoc(gameRef, {
+                    hostId: currentUser.uid,
+                    players: [newPlayer],
+                    status: 'lobby', // lobby, playing, finished
+                    winner: null
+                });
+                listenToGameChanges(newRoomId);
+            } catch (error) {
+                console.error("Error creating game:", error);
+                showModal("ゲームの作成に失敗しました。");
+            }
+        }
+        
+        // Handle Join Game button click
+        async function joinGame() {
+            const playerName = playerNameInput.value.trim();
+            const roomId = roomIdInput.value.trim();
+            if (!playerName || !roomId) {
+                showModal("プレイヤー名とルームIDを入力してください。");
+                return;
+            }
+
+            const gameRef = doc(db, `artifacts/${appId}/public/data/quiz_games`, roomId);
+            const gameSnap = await getDoc(gameRef);
+
+            if (!gameSnap.exists()) {
+                showModal("指定されたルームが見つかりません。");
+                return;
+            }
+            
+            if(gameSnap.data().players.length >= 8){
+                showModal("このルームは満員です。");
+                return;
+            }
+            
+            const newPlayer = { uid: currentUser.uid, name: playerName, color: getRandomColor() };
+
+            try {
+                await updateDoc(gameRef, {
+                    players: arrayUnion(newPlayer)
+                });
+                currentGameId = roomId;
+                listenToGameChanges(roomId);
+            } catch (error) {
+                console.error("Error joining game:", error);
+                showModal("ゲームへの参加に失敗しました。");
+            }
+        }
+
+        // Real-time listener for game state
+        function listenToGameChanges(roomId) {
+            const gameRef = doc(db, `artifacts/${appId}/public/data/quiz_games`, roomId);
+            unsubscribeGame = onSnapshot(gameRef, (docSnap) => {
+                if (!docSnap.exists()) {
+                    showModal("ホストがゲームを終了しました。");
+                    cleanupGame();
+                    return;
+                }
+
+                const gameData = docSnap.data();
+                updateUI(gameData);
+            });
+        }
+        
+        async function leaveGame() {
+            if (!currentGameId || !currentUser) return;
+
+            const gameRef = doc(db, `artifacts/${appId}/public/data/quiz_games`, currentGameId);
+            const gameSnap = await getDoc(gameRef);
+
+            if (gameSnap.exists()) {
+                const gameData = gameSnap.data();
+                const playerToRemove = gameData.players.find(p => p.uid === currentUser.uid);
+
+                if (gameData.hostId === currentUser.uid) {
+                    await deleteDoc(gameRef);
+                } else if(playerToRemove) {
+                    await updateDoc(gameRef, {
+                        players: arrayRemove(playerToRemove)
+                    });
+                }
+            }
+            cleanupGame();
+        }
+
+
+        // --- UI Update Logic ---
+        function updateUI(gameData) {
+            const isHost = gameData.hostId === currentUser.uid;
+            
+            // Update based on game status
+            if (gameData.status === 'lobby') {
+                showScreen('lobby');
+                lobbyRoomId.textContent = currentGameId;
+                
+                lobbyPlayerList.innerHTML = gameData.players.map(p => `
+                    <div class="flex items-center justify-center gap-2 p-2 rounded-lg bg-gray-700">
+                        <span class="w-4 h-4 rounded-full" style="background-color: ${p.color}"></span>
+                        <span class="font-bold">${p.name} ${p.uid === gameData.hostId ? '👑' : ''}</span>
+                    </div>
+                `).join('');
+
+                if (isHost && gameData.players.length > 0) {
+                    startGameBtn.classList.remove('hidden');
+                } else {
+                    startGameBtn.classList.add('hidden');
+                }
+
+            } else if (gameData.status === 'playing') {
+                showScreen('game');
+                
+                gamePlayerList.innerHTML = gameData.players.map(p => `
+                    <div class="flex items-center gap-2 px-2 py-1 rounded-lg bg-gray-700">
+                        <span class="w-3 h-3 rounded-full" style="background-color: ${p.color}"></span>
+                        <span class="text-sm font-bold">${p.name}</span>
+                    </div>
+                `).join('');
+
+                if (isHost) {
+                    hostControls.classList.remove('hidden');
+                } else {
+                    hostControls.classList.add('hidden');
+                }
+                
+                buzzBtn.disabled = !!gameData.winner;
+                buzzBtn.classList.toggle('opacity-50', !!gameData.winner);
+                buzzBtn.classList.toggle('cursor-not-allowed', !!gameData.winner);
+
+                if (gameData.winner) {
+                    const winnerInfo = gameData.players.find(p => p.uid === gameData.winner);
+                    if(winnerInfo) {
+                        winnerDisplay.innerHTML = `
+                            <div class="winner-banner flex flex-col items-center">
+                                <p class="text-xl text-yellow-300">回答権獲得！</p>
+                                <p class="text-5xl font-bold my-4" style="color: ${winnerInfo.color};">${winnerInfo.name}</p>
+                            </div>
+                        `;
+                    }
+                } else {
+                    winnerDisplay.innerHTML = '<p class="text-3xl text-gray-400">問題... READY?</p>';
+                }
+            }
+        }
+
+        // --- Player Actions ---
+        
+        async function handleStartGame() {
+            const gameRef = doc(db, `artifacts/${appId}/public/data/quiz_games`, currentGameId);
+            await updateDoc(gameRef, { status: 'playing' });
+        }
+
+        async function buzzIn() {
+            if (buzzBtn.disabled) return;
+            
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(660, audioContext.currentTime);
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.5);
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + 0.5);
+
+            const gameRef = doc(db, `artifacts/${appId}/public/data/quiz_games`, currentGameId);
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const gameDoc = await transaction.get(gameRef);
+                    if (!gameDoc.exists()) throw "Document does not exist!";
+                    
+                    if (gameDoc.data().winner === null) {
+                        transaction.update(gameRef, { winner: currentUser.uid });
+                    }
+                });
+            } catch (e) {
+                console.log("Transaction failed: ", e);
+            }
+        }
+        
+        async function handleReset() {
+            const gameRef = doc(db, `artifacts/${appId}/public/data/quiz_games`, currentGameId);
+            await updateDoc(gameRef, { winner: null });
+        }
+        
+        async function handleEndGame() {
+            const gameRef = doc(db, `artifacts/${appId}/public/data/quiz_games`, currentGameId);
+            await deleteDoc(gameRef);
+        }
+
+        function cleanupGame() {
+            if (unsubscribeGame) {
+                unsubscribeGame();
+                unsubscribeGame = null;
+            }
+            currentGameId = null;
+            showScreen('initial');
+        }
+        
+        function getRandomColor() {
+            const colors = ['#f87171', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#a78bfa', '#f472b6'];
+            return colors[Math.floor(Math.random() * colors.length)];
+        }
+
+
+        // --- Event Listeners & Initialization ---
+        window.addEventListener('beforeunload', leaveGame);
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUser = user;
+                // Enable buttons once authenticated
+                createBtn.disabled = false;
+                joinBtn.disabled = false;
+            }
+        });
+
+        // Initialize App
+        (async () => {
+            showScreen('initial');
+            createBtn.disabled = true;
+            joinBtn.disabled = true;
+            createBtn.addEventListener('click', createGame);
+            joinBtn.addEventListener('click', joinGame);
+            startGameBtn.addEventListener('click', handleStartGame);
+            buzzBtn.addEventListener('click', buzzIn);
+            resetBtn.addEventListener('click', handleReset);
+            endBtn.addEventListener('click', handleEndGame);
+            leaveLobbyBtn.addEventListener('click', leaveGame);
+            modalCloseBtn.addEventListener('click', hideModal);
+            
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Authentication failed:", error);
+                showModal("認証に失敗しました。ページをリロードしてください。");
+            }
+        })();
+
+    </script>
+</body>
+</html>
+
